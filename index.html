@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0e17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>FinQuest — Dynamic Financial &amp; Economics Game</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0a0e17;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1e293b;
+    }
+    .option-btn {
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .option-btn:hover:not(:disabled) {
+      border-color: #38bdf8;
+      background: #1e293b;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-emerald-500/25 selection:text-emerald-200">
+
+  <!-- Minimal Header -->
+  <header class="border-b border-slate-800/70 bg-[#0a0e17]/95 sticky top-0 z-30">
+    <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between">
+      <span class="text-sm font-bold tracking-tight text-white">FinQuest</span>
+
+      <nav class="flex items-center gap-1" role="tablist">
+        <button id="tab-play" data-tab="play" class="tab-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-white">Play</button>
+        <button id="tab-assessment" data-tab="assessment" class="tab-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200">Radar</button>
+        <button id="tab-guide" data-tab="guide" class="tab-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200">Curriculum</button>
+      </nav>
+
+      <button id="sound-toggle" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors" aria-label="Toggle Sound">
+        <i id="sound-icon" data-lucide="volume-2" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 py-7">
+    <!-- ==================== VIEW 1: PLAY ==================== -->
+    <section id="view-play">
+      <!-- Start / Resume Screen -->
+      <div id="screen-start" class="card rounded-2xl p-6 sm:p-10 max-w-xl mx-auto text-center space-y-6 fade-in">
+        <div class="space-y-2">
+          <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">Financial &amp; Economics Quest</h1>
+          <p class="text-sm text-slate-400">Dynamically generated questions across all 8 financial domains. Difficulty adapts to your answers.</p>
+        </div>
+
+        <!-- Saved Session Resume -->
+        <div id="resume-box" class="hidden p-4 rounded-xl bg-slate-900/90 border border-emerald-500/30 space-y-3 text-left">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-emerald-400 font-semibold">Saved Progress</span>
+            <span id="resume-meta" class="text-slate-400">Level 1 · 0 pts</span>
+          </div>
+          <div class="flex gap-2">
+            <button id="btn-resume" type="button" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition-colors">
+              Continue — Level 1
+            </button>
+            <button id="btn-clear-save" type="button" class="py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Start Fresh -->
+        <button id="start-fresh-btn" type="button" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-sm font-semibold text-white transition-colors">
+          Start New Journey (Level 1)
+        </button>
+
+        <!-- Minimal Timer Option -->
+        <label class="inline-flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+          <input id="timer-toggle" type="checkbox" checked class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+          <span>25s timer per question</span>
+        </label>
+      </div>
+
+      <!-- Active Question Screen -->
+      <div id="screen-question" class="hidden max-w-2xl mx-auto space-y-4 fade-in">
+        <!-- Single-Line Status Bar -->
+        <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+          <div class="flex items-center gap-2">
+            <span id="q-level-label" class="font-semibold text-slate-200">Level 1</span>
+            <span>·</span>
+            <span id="q-progress-text">1 / 5</span>
+            <span id="q-streak-text" class="hidden text-amber-400 font-semibold">· 1.5x</span>
+          </div>
+          <div class="flex items-center gap-3 tabular-nums">
+            <span id="hud-difficulty" class="text-sky-400 font-medium">Tier 1 · Foundations</span>
+            <span id="hud-score" class="text-emerald-400 font-semibold">0 pts</span>
+            <span id="q-timer-text" class="text-slate-200 font-semibold w-7 text-right">25s</span>
+          </div>
+        </div>
+
+        <!-- Hairline Timer Bar -->
+        <div id="timer-bar-wrap" class="w-full h-0.5 bg-slate-800 rounded-full overflow-hidden">
+          <div id="timer-bar" class="h-full bg-emerald-400 transition-all duration-200" style="width: 100%;"></div>
+        </div>
+
+        <!-- Question Card -->
+        <div class="card rounded-2xl p-5 sm:p-7 space-y-5">
+          <div class="flex items-center justify-between text-xs">
+            <span id="q-domain-badge" class="text-sky-400 font-medium">Personal Finance</span>
+            <span id="q-type-badge" class="text-slate-500">Quick Math</span>
+          </div>
+
+          <h2 id="q-prompt" class="text-base sm:text-lg font-semibold text-white leading-relaxed"></h2>
+
+          <div id="q-hint-box" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200">
+            <span id="q-hint-text"></span>
+          </div>
+
+          <div id="q-options" class="space-y-2.5"></div>
+
+          <!-- Quiet Footer Controls -->
+          <div class="flex items-center justify-between pt-3 border-t border-slate-800/80 text-xs">
+            <div class="flex items-center gap-3">
+              <button id="lifeline-5050" type="button" class="text-slate-400 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed transition-colors">
+                50/50 (<span id="count-5050">2</span>)
+              </button>
+              <button id="lifeline-hint" type="button" class="text-slate-400 hover:text-white disabled:opacity-35 disabled:cursor-not-allowed transition-colors">
+                Hint (<span id="count-hint">2</span>)
+              </button>
+              <button id="btn-skip" type="button" class="text-slate-500 hover:text-slate-300 transition-colors">
+                Skip
+              </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <span id="q-feedback-banner" class="hidden font-semibold"></span>
+              <button id="btn-next" type="button" class="hidden px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold transition-colors">
+                <span>Next</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- End of Level Summary & Explanations -->
+      <div id="screen-round-end" class="hidden max-w-2xl mx-auto space-y-5 fade-in">
+        <div class="card rounded-2xl p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <div>
+              <div id="round-end-badge" class="text-xs font-semibold text-emerald-400">Level 1 Complete</div>
+              <h2 id="round-end-title" class="text-xl font-bold text-white mt-0.5">Solid Effort</h2>
+            </div>
+            <div class="text-right">
+              <div id="round-end-next-tier" class="text-xs text-sky-400 font-medium">Next Difficulty: Tier 1</div>
+              <div id="re-xp-label" class="text-xs text-slate-400 mt-0.5">0 XP</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Accuracy</div>
+              <div id="re-accuracy" class="text-lg font-bold text-white mt-0.5">0%</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Level Pts</div>
+              <div id="re-points" class="text-lg font-bold text-emerald-400 mt-0.5">+0</div>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900/80 border border-slate-800">
+              <div class="text-[11px] text-slate-400">Total Score</div>
+              <div id="re-total-score" class="text-lg font-bold text-sky-400 mt-0.5">0</div>
+            </div>
+          </div>
+
+          <!-- Missed Questions Explanations -->
+          <div id="missed-section" class="space-y-3 pt-1">
+            <h3 id="missed-heading" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Explanations for Missed Questions
+            </h3>
+            <div id="missed-list" class="space-y-2.5"></div>
+          </div>
+
+          <div class="flex items-center justify-between pt-3 border-t border-slate-800">
+            <button id="btn-view-assessment" type="button" class="text-xs font-semibold text-sky-400 hover:text-sky-300 transition-colors">
+              View Skill Radar
+            </button>
+            <div class="flex items-center gap-2">
+              <button id="btn-home" type="button" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors">
+                Save &amp; Exit
+              </button>
+              <button id="btn-next-round" type="button" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition-colors">
+                <span id="btn-next-round-label">Start Level 2</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: RADAR ASSESSMENT ==================== -->
+    <section id="view-assessment" class="hidden max-w-2xl mx-auto fade-in">
+      <div class="card rounded-2xl p-6 space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-lg font-bold text-white">Skill Radar</h2>
+            <p class="text-xs text-slate-400">Accuracy across 8 financial &amp; economic domains</p>
+          </div>
+          <span id="assess-rank" class="text-xs font-semibold text-emerald-400">Level 1 · Tier 1</span>
+        </div>
+
+        <div class="relative h-64">
+          <canvas id="radar-chart"></canvas>
+        </div>
+
+        <div id="fronts-breakdown" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+        <div class="text-xs text-slate-400 space-y-1 pt-2 border-t border-slate-800">
+          <div><span class="text-emerald-400 font-semibold">Strongest:</span> <span id="insight-strong">Play a level to see.</span></div>
+          <div><span class="text-amber-400 font-semibold">Focus next:</span> <span id="insight-weak">Play a level to see.</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: CURRICULUM & ENGINE ==================== -->
+    <section id="view-guide" class="hidden max-w-2xl mx-auto fade-in">
+      <div class="card rounded-2xl p-6 space-y-5">
+        <div>
+          <h2 class="text-lg font-bold text-white">Adaptive Learning Design</h2>
+          <p class="text-xs text-slate-400 mt-1 leading-relaxed">
+            Every level generates 5 fresh questions dynamically across 8 core domains. Correct answers raise your adaptive difficulty tier (1 to 4), unlocking harder calculations and deeper concepts. Distractors are always real neighboring financial terms or realistic calculation errors—never fabricated definitions.
+          </p>
+        </div>
+        <div id="curriculum-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs text-slate-300 space-y-1">
+          <div class="font-semibold text-white">Difficulty Tiers (scales with correct answers)</div>
+          <div class="text-slate-400">Tier 1: Foundations · Tier 2: Applied · Tier 3: Analytical · Tier 4: Mastery</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'finquest_dynamic_v3';
+
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // ==================== AUDIO SYNTHESIZER ====================
+    const SoundFX = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureCtx() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+        return ctx;
+      }
+
+      function playTone(freq, duration, type = 'sine', gainVal = 0.09, delay = 0) {
+        if (muted) return;
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      return {
+        setMuted(val) { muted = Boolean(val); },
+        toggleMute() { muted = !muted; return muted; },
+        click() { playTone(520, 0.05, 'triangle', 0.05); },
+        correct(streak) {
+          const boost = Math.min(streak * 28, 180);
+          playTone(523.25 + boost, 0.1, 'sine', 0.09, 0);
+          playTone(659.25 + boost, 0.14, 'sine', 0.09, 0.07);
+        },
+        wrong() {
+          playTone(210, 0.14, 'sawtooth', 0.05, 0);
+          playTone(170, 0.2, 'sawtooth', 0.05, 0.1);
+        },
+        levelUp() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => playTone(f, 0.15, 'triangle', 0.08, idx * 0.08));
+        }
+      };
+    })();
+
+    // ==================== DOMAINS & DIFFICULTY TIERS ====================
+    const DOMAINS = [
+      { id: 'personal', label: 'Personal Finance', short: 'Personal', color: '#10b981', summary: 'Budgeting, savings rate, net worth, emergency runway' },
+      { id: 'banking', label: 'Banking & Credit', short: 'Banking', color: '#38bdf8', summary: 'Compounding, Rule of 72, utilization, amortization, APY' },
+      { id: 'micro', label: 'Microeconomics', short: 'Micro', color: '#f59e0b', summary: 'Opportunity cost, elasticity, supply/demand, incentives' },
+      { id: 'macro', label: 'Macroeconomics', short: 'Macro', color: '#a855f7', summary: 'Inflation, real returns, GDP, central banks, stagflation' },
+      { id: 'markets', label: 'Financial Markets', short: 'Markets', color: '#06b6d4', summary: 'P/E, dividend yield, bonds, diversification, SIP/DCA' },
+      { id: 'corporate', label: 'Corporate & Accounting', short: 'Corporate', color: '#ec4899', summary: 'Balance sheet, profit margins, FCF, ROE, leverage' },
+      { id: 'risk', label: 'Risk & Behavioral', short: 'Risk', color: '#f43f5e', summary: 'Loss aversion, sunk cost, correlation, insurance' },
+      { id: 'policy', label: 'Taxes, Policy & Trade', short: 'Policy', color: '#14b8a6', summary: 'Marginal brackets, deductions vs credits, FX, trade' }
+    ];
+
+    const TIER_LABELS = {
+      1: 'Foundations',
+      2: 'Applied',
+      3: 'Analytical',
+      4: 'Mastery'
+    };
+
+    // ==================== REAL-CONCEPT POOLS (NO FAKE DEFINITIONS!) ====================
+    // Every entry holds a true, accurate definition/scenario as the PROMPT, and options are
+    // all real neighboring financial terms of comparable length and tone.
+    const CONCEPT_ITEMS = [
+      // PERSONAL FINANCE
+      {
+        id: 'cp_lifestyle', domain: 'personal', minTier: 1,
+        prompt: 'You receive a 15% raise, yet your monthly savings stay flat because you immediately upgrade your housing, dining, and subscriptions. Which term describes this pattern?',
+        answer: 'Lifestyle inflation',
+        explanation: 'Lifestyle inflation (lifestyle creep) occurs when spending rises alongside income, keeping your savings rate unchanged.'
+      },
+      {
+        id: 'cp_emergency', domain: 'personal', minTier: 1,
+        prompt: 'Cash kept in a liquid account specifically to cover 3 to 6 months of essential bills during sudden job loss or medical events is called an:',
+        answer: 'Emergency fund',
+        explanation: 'An emergency fund prevents unexpected shocks from forcing you into high-interest debt or selling investments at a loss.'
+      },
+      {
+        id: 'cp_payfirst', domain: 'personal', minTier: 2,
+        prompt: 'Automating a fixed transfer to savings the moment your paycheck lands—before spending on discretionary items—is known as:',
+        answer: 'Paying yourself first',
+        explanation: 'Automating savings on payday removes willpower from the equation and keeps your savings rate consistent.'
+      },
+      {
+        id: 'cp_liquidity', domain: 'personal', minTier: 2,
+        prompt: 'Which concept describes how quickly an asset can be converted into spendable cash without accepting a steep price discount?',
+        answer: 'Asset liquidity',
+        explanation: 'Cash and treasury bills have high liquidity; real estate and private businesses have low liquidity.'
+      },
+      {
+        id: 'cp_zerobased', domain: 'personal', minTier: 3,
+        prompt: 'A budgeting method where every single dollar of monthly income is assigned a job (expenses, savings, or debt) so income minus allocations equals zero is:',
+        answer: 'Zero-based budgeting',
+        explanation: 'Zero-based budgeting forces intentional trade-offs rather than letting leftover money drift into impulse spending.'
+      },
+      {
+        id: 'cp_sinking', domain: 'personal', minTier: 2,
+        prompt: 'Setting aside $150 every month specifically for a predictable future expense like car maintenance or annual insurance is called a:',
+        answer: 'Sinking fund',
+        explanation: 'Sinking funds smooth out irregular, predictable bills so they never feel like sudden emergencies.'
+      },
+
+      // BANKING & CREDIT
+      {
+        id: 'cb_compound', domain: 'banking', minTier: 1,
+        prompt: 'The mechanism where interest earned in earlier periods joins your principal and earns interest itself in later periods is called:',
+        answer: 'Compound interest',
+        explanation: 'Compounding creates exponential growth over long horizons because returns generate their own returns.'
+      },
+      {
+        id: 'cb_util', domain: 'banking', minTier: 1,
+        prompt: 'The ratio comparing your total revolving credit card balances to your total available credit limits is called:',
+        answer: 'Credit utilization',
+        explanation: 'Keeping credit utilization under 30% (and ideally under 10%) signals healthy borrowing habits to credit bureaus.'
+      },
+      {
+        id: 'cb_amort', domain: 'banking', minTier: 2,
+        prompt: 'The loan repayment schedule where early monthly payments go mostly toward interest and later payments go mostly toward principal is called:',
+        answer: 'Amortization',
+        explanation: 'Because the remaining balance is largest on Day 1, early interest charges eat up a bigger share of your fixed installment.'
+      },
+      {
+        id: 'cb_apy', domain: 'banking', minTier: 3,
+        prompt: 'Which rate reflects the true annual return you earn on a deposit AFTER factoring in intra-year compounding frequency?',
+        answer: 'Annual percentage yield',
+        explanation: 'APY captures compounding effects, making it the accurate apples-to-apples metric when comparing savings accounts.'
+      },
+      {
+        id: 'cb_spread', domain: 'banking', minTier: 3,
+        prompt: 'The difference between the average interest rate a commercial bank charges on loans and the rate it pays on customer deposits is the:',
+        answer: 'Net interest spread',
+        explanation: 'Banks earn a core portion of their profit from lending out deposits at a higher interest rate than they pay savers.'
+      },
+      {
+        id: 'cb_collateral', domain: 'banking', minTier: 2,
+        prompt: 'A tangible asset (such as a home or vehicle) pledged to a lender as security to back a loan is known as:',
+        answer: 'Collateral',
+        explanation: 'Secured loans carry lower interest rates than unsecured loans because collateral reduces the lender’s loss in a default.'
+      },
+
+      // MICROECONOMICS
+      {
+        id: 'cm_opp', domain: 'micro', minTier: 1,
+        prompt: 'The value of the next best alternative you give up whenever you make a choice with limited time or money is called:',
+        answer: 'Opportunity cost',
+        explanation: 'Every financial decision carries an opportunity cost—spending cash today means giving up what it could have earned invested.'
+      },
+      {
+        id: 'cm_elastic', domain: 'micro', minTier: 2,
+        prompt: 'Which economic concept measures how strongly consumer demand responds when a product’s price changes?',
+        answer: 'Price elasticity',
+        explanation: 'Essentials like medicine tend to be inelastic (demand barely moves); discretionary luxuries tend to be elastic.'
+      },
+      {
+        id: 'cm_extern', domain: 'micro', minTier: 3,
+        prompt: 'A cost or benefit from an economic activity that spills over onto bystanders who were not part of the transaction is an:',
+        answer: 'Externality',
+        explanation: 'Factory pollution is a negative externality; widespread vaccination or public education creates positive externalities.'
+      },
+      {
+        id: 'cm_diminish', domain: 'micro', minTier: 2,
+        prompt: 'The principle that each additional unit of a good you consume typically provides slightly less extra satisfaction than the previous one is:',
+        answer: 'Diminishing marginal utility',
+        explanation: 'The first slice of pizza is thrilling; the sixth slice adds far less satisfaction.'
+      },
+      {
+        id: 'cm_monop', domain: 'micro', minTier: 2,
+        prompt: 'A market structure where a small handful of dominant firms control most of the industry’s supply and pricing power is an:',
+        answer: 'Oligopoly',
+        explanation: 'In an oligopoly (e.g., wireless carriers or commercial aircraft), firms closely watch competitors’ pricing moves.'
+      },
+      {
+        id: 'cm_moral', domain: 'micro', minTier: 3,
+        prompt: 'When an individual or institution takes bigger risks because someone else (such as an insurer or bailout) bears the downside cost, that is:',
+        answer: 'Moral hazard',
+        explanation: 'Moral hazard arises whenever insulation from consequences weakens the incentive to act cautiously.'
+      },
+      {
+        id: 'cm_adv', domain: 'micro', minTier: 4,
+        prompt: 'When buyers know less about a product’s true defects than sellers do—driving high-quality sellers out of a market—economists call this:',
+        answer: 'Adverse selection',
+        explanation: 'Information asymmetry causes adverse selection, which is why warranties, reviews, and inspections exist.'
+      },
+
+      // MACROECONOMICS
+      {
+        id: 'cma_gdp', domain: 'macro', minTier: 1,
+        prompt: 'The total market value of all final goods and services produced within a country’s borders over a quarter or year is:',
+        answer: 'Gross domestic product',
+        explanation: 'GDP is the primary headline measure of an economy’s overall production and growth rate.'
+      },
+      {
+        id: 'cma_infl', domain: 'macro', minTier: 1,
+        prompt: 'A broad, sustained rise in the general price level of goods and services that reduces the purchasing power of money is:',
+        answer: 'Inflation',
+        explanation: 'Moderate inflation is normal in growing economies, while high inflation rapidly erodes cash savings.'
+      },
+      {
+        id: 'cma_defl', domain: 'macro', minTier: 2,
+        prompt: 'A broad decline in general prices that can encourage consumers to delay purchases and increase the real burden of fixed debts is:',
+        answer: 'Deflation',
+        explanation: 'Though falling prices sound pleasant, deflation can stall spending and trigger downward economic spirals.'
+      },
+      {
+        id: 'cma_stag', domain: 'macro', minTier: 3,
+        prompt: 'An economic condition combining stagnant growth, rising unemployment, and stubbornly high inflation at the same time is:',
+        answer: 'Stagflation',
+        explanation: 'Stagflation traps central banks: cutting rates boosts inflation, while raising rates worsens unemployment.'
+      },
+      {
+        id: 'cma_yieldinv', domain: 'macro', minTier: 3,
+        prompt: 'When short-term government bond yields climb higher than long-term government bond yields, bond traders call this an:',
+        answer: 'Inverted yield curve',
+        explanation: 'An inverted curve often reflects investor expectations that tight policy will slow growth and force rate cuts later.'
+      },
+      {
+        id: 'cma_qe', domain: 'macro', minTier: 4,
+        prompt: 'When a central bank buys long-term government bonds in the open market to inject liquidity and lower longer-term borrowing rates, that is:',
+        answer: 'Quantitative easing',
+        explanation: 'Central banks turn to quantitative easing when short-term policy rates are already near zero.'
+      },
+
+      // FINANCIAL MARKETS
+      {
+        id: 'cmk_dca', domain: 'markets', minTier: 1,
+        prompt: 'Investing a fixed sum of money at regular intervals regardless of whether stock prices are rising or falling is called:',
+        answer: 'Dollar-cost averaging',
+        explanation: 'Regular systematic investing buys more shares when prices dip and fewer when prices surge.'
+      },
+      {
+        id: 'cmk_div', domain: 'markets', minTier: 1,
+        prompt: 'Spreading investments across many companies, sectors, and asset classes so no single failure wrecks the portfolio is:',
+        answer: 'Diversification',
+        explanation: 'Diversification removes company-specific risk without necessarily sacrificing expected long-term return.'
+      },
+      {
+        id: 'cmk_etf', domain: 'markets', minTier: 2,
+        prompt: 'A basket of stocks or bonds that tracks a market benchmark and trades on an exchange throughout the day like a stock is an:',
+        answer: 'Exchange-traded fund',
+        explanation: 'ETFs combine broad index diversification with low expense ratios and intraday liquidity.'
+      },
+      {
+        id: 'cmk_rebal', domain: 'markets', minTier: 2,
+        prompt: 'Periodically trimming assets that grew past your target weight and adding to underweight assets to restore your risk level is:',
+        answer: 'Portfolio rebalancing',
+        explanation: 'Rebalancing systematically locks in partial gains and keeps your risk exposure aligned with your plan.'
+      },
+      {
+        id: 'cmk_short', domain: 'markets', minTier: 3,
+        prompt: 'Borrowing shares to sell them today with the goal of buying them back later at a lower price to return to the lender is:',
+        answer: 'Short selling',
+        explanation: 'Short selling profits from falling prices, but carries theoretically unlimited loss potential if prices soar.'
+      },
+      {
+        id: 'cmk_duration', domain: 'markets', minTier: 4,
+        prompt: 'The metric measuring how sensitive a fixed-rate bond’s market price is to a 1% change in interest rates is:',
+        answer: 'Bond duration',
+        explanation: 'Longer-term bonds generally have higher duration, meaning their prices swing harder when rates move.'
+      },
+
+      // CORPORATE & ACCOUNTING
+      {
+        id: 'cc_fcf', domain: 'corporate', minTier: 2,
+        prompt: 'The cash a company generates from operations AFTER paying for capital expenditures needed to maintain or expand assets is:',
+        answer: 'Free cash flow',
+        explanation: 'Free cash flow shows real spendable cash available for debt reduction, dividends, buybacks, or acquisitions.'
+      },
+      {
+        id: 'cc_gross', domain: 'corporate', minTier: 2,
+        prompt: 'Sales revenue remaining immediately after subtracting the direct cost of goods sold (before overhead, interest, and taxes) is:',
+        answer: 'Gross profit',
+        explanation: 'Gross profit reflects core pricing power and direct production efficiency.'
+      },
+      {
+        id: 'cc_moat', domain: 'corporate', minTier: 3,
+        prompt: 'A durable structural advantage—such as switching costs, network effects, or brand power—that protects a firm’s profits from rivals is an:',
+        answer: 'Economic moat',
+        explanation: 'Companies with wide economic moats sustain high returns on capital far longer than competitors.'
+      },
+      {
+        id: 'cc_oplev', domain: 'corporate', minTier: 4,
+        prompt: 'A business cost structure with high fixed costs and low variable costs, causing profits to jump fast in booms and drop hard in slumps, has high:',
+        answer: 'Operating leverage',
+        explanation: 'Software and airlines often have high operating leverage because fixed expenses don’t shrink easily when revenue dips.'
+      },
+      {
+        id: 'cc_wacc', domain: 'corporate', minTier: 4,
+        prompt: 'The blended minimum return a company must earn across both its debt and equity investors to justify funding a new project is its:',
+        answer: 'Cost of capital',
+        explanation: 'If a project’s return exceeds its weighted average cost of capital (WACC), it creates shareholder value.'
+      },
+
+      // RISK & BEHAVIORAL FINANCE
+      {
+        id: 'cr_loss', domain: 'risk', minTier: 1,
+        prompt: 'The behavioral bias where the pain of losing $100 feels roughly twice as intense as the pleasure of gaining $100 is called:',
+        answer: 'Loss aversion',
+        explanation: 'Loss aversion explains why investors often panic-sell during dips or hold onto losing stocks just to break even.'
+      },
+      {
+        id: 'cr_sunk', domain: 'risk', minTier: 1,
+        prompt: 'Continuing to pour time or money into a failing project solely because of what you already spent in the past—and cannot recover—is:',
+        answer: 'Sunk cost fallacy',
+        explanation: 'Rational decisions weigh only future costs and future benefits, not irrecoverable past spending.'
+      },
+      {
+        id: 'cr_confirm', domain: 'risk', minTier: 2,
+        prompt: 'Seeking out news and opinions that reinforce an investment thesis you already believe while ignoring warning signs is:',
+        answer: 'Confirmation bias',
+        explanation: 'Actively reading the strongest bear case against your own holdings is a practical antidote to confirmation bias.'
+      },
+      {
+        id: 'cr_recency', domain: 'risk', minTier: 2,
+        prompt: 'Assuming that whatever market trend happened over the last few months will keep continuing indefinitely into the future is:',
+        answer: 'Recency bias',
+        explanation: 'Recency bias tempts investors to chase hot assets near peaks and avoid beaten-down assets near bottoms.'
+      },
+      {
+        id: 'cr_deduct', domain: 'risk', minTier: 1,
+        prompt: 'The fixed out-of-pocket amount a policyholder must pay on an insurance claim before the insurer covers the remaining eligible loss is a:',
+        answer: 'Deductible',
+        explanation: 'Choosing a higher deductible generally lowers your monthly premium as long as you hold cash to cover it.'
+      },
+      {
+        id: 'cr_seq', domain: 'risk', minTier: 3,
+        prompt: 'The danger that suffering steep market losses early in retirement—while actively withdrawing living expenses—depletes a portfolio faster is:',
+        answer: 'Sequence risk',
+        explanation: 'Even with identical long-term average returns, early drawdowns paired with withdrawals permanently shrink the compounding base.'
+      },
+
+      // TAXES, POLICY & TRADE
+      {
+        id: 'cp_marg', domain: 'policy', minTier: 1,
+        prompt: 'In a progressive income tax system, the tax rate applied specifically to the very next dollar of extra income you earn is your:',
+        answer: 'Marginal tax rate',
+        explanation: 'Only income above each bracket threshold gets taxed at the higher rate, so a raise never reduces your net take-home pay.'
+      },
+      {
+        id: 'cp_fiscal', domain: 'policy', minTier: 2,
+        prompt: 'Government decisions regarding public spending, infrastructure budgets, and taxation levels to steer the economy are known as:',
+        answer: 'Fiscal policy',
+        explanation: 'Fiscal policy is enacted by elected governments, whereas monetary policy is managed by central banks.'
+      },
+      {
+        id: 'cp_monetary', domain: 'policy', minTier: 2,
+        prompt: 'Central bank actions adjusting benchmark interest rates and money supply to manage inflation and employment are known as:',
+        answer: 'Monetary policy',
+        explanation: 'Central banks raise policy rates to cool overheating inflation and cut rates to support sluggish growth.'
+      },
+      {
+        id: 'cp_tlh', domain: 'policy', minTier: 3,
+        prompt: 'Selling an investment that is currently at a loss specifically to offset taxable capital gains from winning investments is called:',
+        answer: 'Tax-loss harvesting',
+        explanation: 'Realizing losses lowers your current-year tax bill while allowing you to stay invested in a similar non-identical asset.'
+      },
+      {
+        id: 'cp_compadv', domain: 'policy', minTier: 3,
+        prompt: 'The trade principle stating nations both benefit when each specializes in goods it can produce at the lowest relative opportunity cost is:',
+        answer: 'Comparative advantage',
+        explanation: 'Even if one country is more productive at everything, relative opportunity costs make mutual trade advantageous.'
+      },
+      {
+        id: 'cp_assetloc', domain: 'policy', minTier: 4,
+        prompt: 'Deciding which specific accounts hold your investments—placing tax-heavy assets in tax-sheltered accounts—is called:',
+        answer: 'Asset location',
+        explanation: 'Asset location minimizes annual tax drag, complementing asset allocation (your mix of stocks, bonds, and cash).'
+      }
+    ];
+
+    // Group real concept names per domain so distractors are ALWAYS real, similar-length concepts from the same domain (zero fake definitions!)
+    const DOMAIN_TERMS = {};
+    DOMAINS.forEach(d => {
+      DOMAIN_TERMS[d.id] = [...new Set(CONCEPT_ITEMS.filter(c => c.domain === d.id).map(c => c.answer))];
+    });
+
+    // Helper functions
+    const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+    const fmtMoney = (n) => '$' + Math.round(n).toLocaleString();
+
+    function buildNumericOptions(correctVal, candidateDistractors, formatter) {
+      const seen = new Set([formatter(correctVal)]);
+      const distractors = [];
+      for (const raw of shuffle(candidateDistractors)) {
+        const f = formatter(raw);
+        if (!seen.has(f) && Number.isFinite(raw) && raw >= 0) {
+          seen.add(f);
+          distractors.push({ label: f, val: raw });
+        }
+        if (distractors.length === 3) break;
+      }
+      // Fallback numeric offsets if any collided
+      let step = 1;
+      while (distractors.length < 3) {
+        const candidate = Math.max(0, correctVal + (step % 2 === 0 ? step : -step) * (Math.abs(correctVal) >= 100 ? Math.max(10, Math.round(Math.abs(correctVal) * 0.15)) : Math.max(1, Math.round(Math.abs(correctVal) * 0.25))));
+        const f = formatter(candidate);
+        if (!seen.has(f)) {
+          seen.add(f);
+          distractors.push({ label: f, val: candidate });
+        }
+        step++;
+      }
+      const all = shuffle([{ label: formatter(correctVal), correct: true }, ...distractors.map(d => ({ label: d.label, correct: false }))]);
+      return {
+        options: all.map(o => o.label),
+        answer: all.findIndex(o => o.correct)
+      };
+    }
+
+    // ==================== DYNAMIC PARAMETERIZED MATH & SCENARIO GENERATORS ====================
+    const DYNAMIC_GENERATORS = [
+      // 1. Personal Finance — Emergency Fund Runway
+      (tier) => {
+        const essentials = pick(tier <= 2 ? [2000, 2500, 3000, 3500, 4000] : [2750, 3200, 4200, 4800, 5500]);
+        const months = randInt(tier === 1 ? 3 : 4, tier >= 3 ? 9 : 6);
+        const cash = essentials * months;
+        const { options, answer } = buildNumericOptions(
+          months,
+          [months - 2, months - 1, months + 1, months + 2, months + 3],
+          (v) => `${v} months`
+        );
+        return {
+          key: `ef_${essentials}_${months}`,
+          domain: 'personal', type: 'Quick Math', tier,
+          prompt: `You hold ${fmtMoney(cash)} in a liquid savings account, and essential monthly bills total ${fmtMoney(essentials)}. How long is your emergency runway?`,
+          options, answer,
+          hint: 'Divide liquid cash by monthly essential expenses.',
+          explanation: `${fmtMoney(cash)} ÷ ${fmtMoney(essentials)} per month = ${months} months of essential coverage.`
+        };
+      },
+
+      // 2. Personal Finance — Net Worth
+      (tier) => {
+        const cash = randInt(4, 25) * 1000;
+        const inv = randInt(tier === 1 ? 10 : 25, tier >= 3 ? 120 : 60) * 1000;
+        const debt = randInt(3, 35) * 1000;
+        const nw = cash + inv - debt;
+        const { options, answer } = buildNumericOptions(
+          nw,
+          [cash + inv, cash + inv + debt, Math.max(0, inv - debt), nw + 10000, Math.max(0, nw - 10000)],
+          fmtMoney
+        );
+        return {
+          key: `nw_${cash}_${inv}_${debt}`,
+          domain: 'personal', type: 'Quick Math', tier,
+          prompt: `A household has ${fmtMoney(cash)} in cash, ${fmtMoney(inv)} in investments, and ${fmtMoney(debt)} in loans. What is their net worth?`,
+          options, answer,
+          hint: 'Total assets minus total liabilities.',
+          explanation: `Assets (${fmtMoney(cash)} + ${fmtMoney(inv)}) − Liabilities (${fmtMoney(debt)}) = ${fmtMoney(nw)}.`
+        };
+      },
+
+      // 3. Banking & Credit — Credit Utilization %
+      (tier) => {
+        const limit = pick(tier === 1 ? [5000, 10000, 20000] : [8000, 12000, 15000, 25000]);
+        const pct = pick(tier === 1 ? [10, 20, 30, 40, 50, 60] : [12, 18, 25, 35, 45, 55, 65, 75]);
+        const bal = Math.round((limit * pct) / 100);
+        const { options, answer } = buildNumericOptions(
+          pct,
+          [100 - pct, Math.round(pct / 2), pct + 10, Math.max(5, pct - 10), pct + 15],
+          (v) => `${v}%`
+        );
+        return {
+          key: `cu_${limit}_${bal}`,
+          domain: 'banking', type: 'Quick Math', tier,
+          prompt: `Across all credit cards, your total limit is ${fmtMoney(limit)} and your current balance is ${fmtMoney(bal)}. What is your credit utilization ratio?`,
+          options, answer,
+          hint: 'Divide current balance by total credit limit.',
+          explanation: `${fmtMoney(bal)} ÷ ${fmtMoney(limit)} = ${pct}%. Keeping utilization below 30% helps protect your credit score.`
+        };
+      },
+
+      // 4. Banking & Credit — Rule of 72
+      (tier) => {
+        const rate = pick(tier === 1 ? [4, 6, 8, 9, 12] : [3, 4.5, 6, 7.2, 8, 9, 10, 12, 18]);
+        const yrs = Math.round((72 / rate) * 10) / 10;
+        const { options, answer } = buildNumericOptions(
+          yrs,
+          [Math.round(rate * 1.5), Math.round(100 / rate), yrs + 2, Math.max(2, yrs - 2), yrs + 4],
+          (v) => `${Number(v.toFixed(1))} years`
+        );
+        return {
+          key: `r72_${rate}`,
+          domain: 'banking', type: 'Quick Math', tier,
+          prompt: `Using the Rule of 72, roughly how many years does it take for an investment to double at a fixed ${rate}% annual return?`,
+          options, answer,
+          hint: 'Divide 72 by the annual percentage rate.',
+          explanation: `72 ÷ ${rate} = ${yrs} years. The Rule of 72 works for both doubling wealth and doubling unpaid debt.`
+        };
+      },
+
+      // 5. Banking & Credit — Simple vs Compound Interest (Tier 2+)
+      (tier) => {
+        const p = pick([1000, 2000, 5000, 10000]);
+        const r = pick([5, 10, 20]);
+        const comp2 = Math.round(p * Math.pow(1 + r / 100, 2));
+        const simple2 = Math.round(p * (1 + (2 * r) / 100));
+        const extra = comp2 - simple2;
+        const { options, answer } = buildNumericOptions(
+          extra,
+          [0, Math.round(extra * 2), Math.round((p * r) / 100), extra + Math.round(p * 0.01)],
+          fmtMoney
+        );
+        return {
+          key: `sc_${p}_${r}`,
+          domain: 'banking', type: 'Quick Math', tier: Math.max(2, tier),
+          prompt: `You invest ${fmtMoney(p)} at ${r}% annual interest for 2 years. How much MORE do you earn with annual compounding than with simple interest?`,
+          options, answer,
+          hint: 'Calculate Year 2 interest earned on top of Year 1’s interest.',
+          explanation: `Year 1 earns ${fmtMoney(p * r / 100)}. Compounding also earns ${r}% on that Year 1 interest: ${fmtMoney(extra)} extra.`
+        };
+      },
+
+      // 6. Macroeconomics — Real Return (Nominal - Inflation)
+      (tier) => {
+        const nom = randInt(tier === 1 ? 3 : 4, tier >= 3 ? 14 : 10);
+        const infl = randInt(2, Math.min(nom + 2, 9));
+        const real = nom - infl;
+        const { options, answer } = buildNumericOptions(
+          real,
+          [nom + infl, nom, infl, real + 2, real - 2],
+          (v) => `${v >= 0 ? '' : ''}${v}%`
+        );
+        return {
+          key: `real_${nom}_${infl}`,
+          domain: 'macro', type: 'Quick Math', tier,
+          prompt: `Your deposit or bond yields ${nom}% per year while annual inflation runs at ${infl}%. What is your approximate real return in purchasing power?`,
+          options, answer,
+          hint: 'Subtract the inflation rate from the nominal return.',
+          explanation: `Real return ≈ Nominal (${nom}%) − Inflation (${infl}%) = ${real}%.`
+        };
+      },
+
+      // 7. Markets — P/E Ratio
+      (tier) => {
+        const eps = randInt(tier === 1 ? 2 : 3, tier >= 3 ? 18 : 10);
+        const pe = pick(tier === 1 ? [8, 10, 12, 15, 20, 25] : [9, 14, 16, 18, 22, 24, 28, 32]);
+        const price = eps * pe;
+        const { options, answer } = buildNumericOptions(
+          pe,
+          [pe + 5, Math.max(2, pe - 5), pe + 10, Math.round(eps * 2), pe * 2],
+          (v) => `${v}x`
+        );
+        return {
+          key: `pe_${price}_${eps}`,
+          domain: 'markets', type: 'Quick Math', tier,
+          prompt: `A public company’s stock trades at ${fmtMoney(price)} per share and reports ${fmtMoney(eps)} in annual earnings per share. What is its P/E ratio?`,
+          options, answer,
+          hint: 'Share Price ÷ Earnings Per Share.',
+          explanation: `${fmtMoney(price)} ÷ ${fmtMoney(eps)} = ${pe}x. Investors are paying $${pe} for every $1 of annual profit.`
+        };
+      },
+
+      // 8. Markets — Dividend Yield
+      (tier) => {
+        const price = pick([40, 50, 80, 100, 120, 150, 200]);
+        const yieldPct = pick([2, 3, 4, 5, 6]);
+        const div = Number(((price * yieldPct) / 100).toFixed(2));
+        const { options, answer } = buildNumericOptions(
+          yieldPct,
+          [yieldPct + 1, Math.max(1, yieldPct - 1), yieldPct * 2, yieldPct + 2],
+          (v) => `${v}%`
+        );
+        return {
+          key: `dy_${price}_${div}`,
+          domain: 'markets', type: 'Quick Math', tier: Math.max(1, tier),
+          prompt: `A stock trades at $${price} per share and pays an annual cash dividend of $${div} per share. What is its dividend yield?`,
+          options, answer,
+          hint: 'Divide annual dividend per share by the current share price.',
+          explanation: `$${div} ÷ $${price} = ${yieldPct}% annual dividend yield.`
+        };
+      },
+
+      // 9. Corporate & Accounting — Balance Sheet Equation
+      (tier) => {
+        const liab = randInt(10, 80) * 10;
+        const eq = randInt(15, 90) * 10;
+        const assets = liab + eq;
+        const askEquity = Math.random() < 0.55;
+        if (askEquity) {
+          const { options, answer } = buildNumericOptions(
+            eq,
+            [assets + liab, liab, eq + 40, Math.max(10, eq - 40)],
+            (v) => `$${v}M`
+          );
+          return {
+            key: `bseq_${assets}_${liab}`,
+            domain: 'corporate', type: 'Quick Math', tier,
+            prompt: `A company reports $${assets}M in total assets and $${liab}M in total liabilities. What is its shareholders’ equity?`,
+            options, answer,
+            hint: 'Assets = Liabilities + Equity.',
+            explanation: `Equity = Assets ($${assets}M) − Liabilities ($${liab}M) = $${eq}M.`
+          };
+        } else {
+          const { options, answer } = buildNumericOptions(
+            assets,
+            [Math.abs(eq - liab), eq + 20, assets + 50, Math.max(10, assets - 50)],
+            (v) => `$${v}M`
+          );
+          return {
+            key: `bsas_${liab}_${eq}`,
+            domain: 'corporate', type: 'Quick Math', tier,
+            prompt: `A company carries $${liab}M in liabilities and $${eq}M in shareholders’ equity. What are its total assets?`,
+            options, answer,
+            hint: 'Assets = Liabilities + Equity.',
+            explanation: `Total Assets = Liabilities ($${liab}M) + Equity ($${eq}M) = $${assets}M.`
+          };
+        }
+      },
+
+      // 10. Corporate & Accounting — Free Cash Flow (Tier 2+)
+      (tier) => {
+        const ocf = randInt(80, 300) * 1;
+        const capex = randInt(20, Math.min(120, ocf - 20));
+        const fcf = ocf - capex;
+        const { options, answer } = buildNumericOptions(
+          fcf,
+          [ocf + capex, ocf, fcf + 20, Math.max(10, fcf - 20)],
+          (v) => `$${v}M`
+        );
+        return {
+          key: `fcf_${ocf}_${capex}`,
+          domain: 'corporate', type: 'Quick Math', tier: Math.max(2, tier),
+          prompt: `A business generates $${ocf}M in operating cash flow and spends $${capex}M on capital expenditures (equipment & plants). What is its free cash flow?`,
+          options, answer,
+          hint: 'Free Cash Flow = Operating Cash Flow − Capital Expenditures.',
+          explanation: `$${ocf}M − $${capex}M = $${fcf}M in free cash flow available for debt payoff, dividends, or growth.`
+        };
+      },
+
+      // 11. Taxes, Policy & Trade — Real After-Tax Return (Tier 3+)
+      (tier) => {
+        const nom = pick([8, 10, 12, 15]);
+        const taxRate = pick([10, 20, 25]);
+        const infl = pick([2, 3, 4]);
+        const afterTax = Number((nom * (1 - taxRate / 100)).toFixed(1));
+        const realAfter = Number((afterTax - infl).toFixed(1));
+        const { options, answer } = buildNumericOptions(
+          realAfter,
+          [nom - infl, afterTax, Math.max(0, Number((nom - taxRate / 10).toFixed(1))), Number((realAfter + 2).toFixed(1))],
+          (v) => `${v}%`
+        );
+        return {
+          key: `rat_${nom}_${taxRate}_${infl}`,
+          domain: 'policy', type: 'Quick Math', tier: Math.max(3, tier),
+          prompt: `An investment returns ${nom}% nominally. You pay ${taxRate}% tax on that gain while inflation is ${infl}%. Roughly what is your real after-tax return?`,
+          options, answer,
+          hint: 'Apply the tax to the nominal gain first, then subtract inflation.',
+          explanation: `${nom}% × (1 − ${taxRate}%) = ${afterTax}% after-tax. Subtracting ${infl}% inflation leaves ~${realAfter}% real growth.`
+        };
+      },
+
+      // 12. Taxes, Policy & Trade — Deduction vs Credit Savings
+      (tier) => {
+        const amt = pick([1000, 2000, 4000, 5000]);
+        const bracket = pick([15, 20, 25, 30]);
+        const saved = Math.round((amt * bracket) / 100);
+        const { options, answer } = buildNumericOptions(
+          saved,
+          [amt, amt - saved, Math.round(saved * 1.5), Math.round(saved * 0.5)],
+          fmtMoney
+        );
+        return {
+          key: `ded_${amt}_${bracket}`,
+          domain: 'policy', type: 'Quick Math', tier: Math.max(2, tier),
+          prompt: `You are in the ${bracket}% marginal tax bracket and claim a ${fmtMoney(amt)} tax deduction (not a credit). How much does your actual tax bill drop?`,
+          options, answer,
+          hint: 'A deduction lowers taxable income; multiply it by your marginal tax rate.',
+          explanation: `${fmtMoney(amt)} × ${bracket}% = ${fmtMoney(saved)} saved. By contrast, a ${fmtMoney(amt)} tax credit would save the full ${fmtMoney(amt)}.`
+        };
+      },
+
+      // 13. Markets — Bond Price vs Interest Rate Direction (Parallel real actions)
+      (tier) => {
+        const oldR = randInt(2, 4);
+        const newR = oldR + randInt(1, 3);
+        const options = shuffle([
+          'Trades below face value (discount)',
+          'Trades above face value (premium)',
+          'Stays fixed at original face value',
+          'Converts into common equity shares'
+        ]);
+        const target = 'Trades below face value (discount)';
+        return {
+          key: `bond_${oldR}_${newR}`,
+          domain: 'markets', type: 'Cause & Effect', tier: Math.max(2, tier),
+          prompt: `You own a long-term fixed-rate bond paying ${oldR}%. Market interest rates rise so newly issued bonds pay ${newR}%. How does your existing bond typically trade on the secondary market?`,
+          options,
+          answer: options.indexOf(target),
+          hint: 'Bond prices and market yields move inversely like a seesaw.',
+          explanation: `Because new bonds pay ${newR}%, buyers will only purchase an older ${oldR}% bond at a discount to raise its effective yield.`
+        };
+      },
+
+      // 14. Micro — Supply & Demand Price Shift
+      (tier) => {
+        const goods = pick(['coffee beans', 'semiconductor chips', 'fresh wheat', 'lithium batteries', 'natural gas']);
+        const shock = Math.random() < 0.5 ? 'supply_drop' : 'demand_surge';
+        const prompt = shock === 'supply_drop'
+          ? `A major disruption cuts global supply of ${goods} by 25% while buyer demand remains steady. How does equilibrium price typically respond?`
+          : `New technology unexpectedly doubles demand for ${goods} while factory supply stays fixed in the short run. How does equilibrium price typically respond?`;
+        const options = shuffle([
+          'Rises until quantity demanded matches supply',
+          'Falls sharply to clear excess inventory',
+          'Remains locked at the historical average',
+          'Drops to zero during the shortage period'
+        ]);
+        const target = 'Rises until quantity demanded matches supply';
+        return {
+          key: `sd_${goods}_${shock}`,
+          domain: 'micro', type: 'Cause & Effect', tier: Math.max(1, tier),
+          prompt, options,
+          answer: options.indexOf(target),
+          hint: 'Less supply or higher demand creates scarcity.',
+          explanation: `When scarcity increases, market price rises to balance demand with the limited available supply and incentivize extra production.`
+        };
+      },
+
+      // 15. Risk & Behavioral — Deductible vs Premium Trade-off
+      (tier) => {
+        const dLow = pick([250, 500]);
+        const dHigh = pick([1000, 2000, 2500]);
+        const options = shuffle([
+          'Lowers the regular insurance premium',
+          'Eliminates the out-of-pocket claim limit',
+          'Guarantees an annual cash claim refund',
+          'Doubles the policy coverage duration'
+        ]);
+        const target = 'Lowers the regular insurance premium';
+        return {
+          key: `ded_pol_${dLow}_${dHigh}`,
+          domain: 'risk', type: 'Scenario', tier: Math.max(1, tier),
+          prompt: `You switch your auto insurance deductible from ${fmtMoney(dLow)} up to ${fmtMoney(dHigh)} because you have a healthy emergency fund. What is the usual effect?`,
+          options,
+          answer: options.indexOf(target),
+          hint: 'When you absorb more of the small claims yourself, the insurer faces less risk.',
+          explanation: `Accepting a higher deductible shifts small losses to you, which lowers your recurring insurance premium.`
+        };
+      },
+
+      // 16. Macro — Central Bank Policy Move
+      (tier) => {
+        const isHighInfl = Math.random() < 0.5;
+        const prompt = isHighInfl
+          ? `Inflation has jumped above target for three straight quarters in an overheating economy. Which central bank action typically cools demand?`
+          : `Unemployment is rising and GDP has contracted for two quarters with inflation very low. Which central bank action typically stimulates borrowing?`;
+        const target = isHighInfl
+          ? 'Raising the benchmark policy interest rate'
+          : 'Cutting the benchmark policy interest rate';
+        const options = shuffle([
+          'Raising the benchmark policy interest rate',
+          'Cutting the benchmark policy interest rate',
+          'Removing all bank capital reserve standards',
+          'Mandating fixed retail store price ceilings'
+        ]);
+        return {
+          key: `cb_pol_${isHighInfl ? 'hike' : 'cut'}`,
+          domain: 'macro', type: 'Cause & Effect', tier: Math.max(2, tier),
+          prompt, options,
+          answer: options.indexOf(target),
+          hint: isHighInfl ? 'Higher borrowing costs slow spending.' : 'Lower borrowing costs encourage investment and spending.',
+          explanation: isHighInfl
+            ? 'Raising benchmark rates increases loan and mortgage costs, encouraging saving and easing upward pressure on prices.'
+            : 'Cutting benchmark rates lowers borrowing costs for households and businesses, stimulating spending and hiring.'
+        };
+      }
+    ];
+
+    // Build a concept question whose distractors are 3 real concepts from the same domain (or neighbor domains)
+    // and ALWAYS similar length!
+    function buildConceptQuestion(item) {
+      let pool = DOMAIN_TERMS[item.domain].filter(t => t !== item.answer);
+      if (pool.length < 3) {
+        const extra = CONCEPT_ITEMS.map(c => c.answer).filter(t => t !== item.answer && !pool.includes(t));
+        pool = [...pool, ...extra];
+      }
+      // Sort distractors by closeness in character length to the correct answer to prevent length giveaways!
+      const targetLen = item.answer.length;
+      const scored = pool.map(t => ({ term: t, diff: Math.abs(t.length - targetLen) + Math.random() * 6 }));
+      scored.sort((a, b) => a.diff - b.diff);
+      const distractors = scored.slice(0, 3).map(s => s.term);
+      const all = shuffle([item.answer, ...distractors]);
+      return {
+        key: item.id,
+        domain: item.domain,
+        type: 'Concept',
+        tier: item.minTier,
+        prompt: item.prompt,
+        options: all,
+        answer: all.indexOf(item.answer),
+        hint: `Focus on ${DOMAINS.find(d => d.id === item.domain).label.toLowerCase()}.`,
+        explanation: item.explanation
+      };
+    }
+
+    // ==================== DYNAMIC LEVEL BUILDER ====================
+    function generateQuestionForDomain(domainId, tier, usedKeys) {
+      // Roughly 50% dynamic math/scenario generators, 50% real-concept identification
+      const mathGens = DYNAMIC_GENERATORS.filter((_, idx) => {
+        const sample = DYNAMIC_GENERATORS[idx](tier);
+        return sample.domain === domainId;
+      });
+      const conceptPool = CONCEPT_ITEMS.filter(c => c.domain === domainId && c.minTier <= tier + 1 && !usedKeys.has(c.id));
+
+      const preferMath = mathGens.length > 0 && (Math.random() < 0.5 || conceptPool.length === 0);
+      if (preferMath) {
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const gen = pick(mathGens);
+          const q = gen(tier);
+          if (!usedKeys.has(q.key)) return q;
+        }
+      }
+
+      if (conceptPool.length > 0) {
+        // Prefer concepts closest to current tier
+        const exactTier = conceptPool.filter(c => c.minTier === tier);
+        const chosen = exactTier.length > 0 ? pick(exactTier) : pick(conceptPool);
+        return buildConceptQuestion(chosen);
+      }
+
+      // Fallback: any math gen in this domain or any unused concept
+      if (mathGens.length > 0) return pick(mathGens)(tier);
+      const anyConcept = CONCEPT_ITEMS.filter(c => !usedKeys.has(c.id));
+      return buildConceptQuestion(anyConcept.length > 0 ? pick(anyConcept) : pick(CONCEPT_ITEMS));
+    }
+
+    // ==================== STATE & PERSISTENCE ====================
+    const state = {
+      active: false,
+      timerEnabled: true,
+      muted: false,
+      level: 1,
+      adaptiveRating: 1.0, // Scales 1.0 -> 4.0 based on correct/wrong answers
+      completedLevels: [],
+      score: 0,
+      xp: 0,
+      streak: 0,
+      totalAnswered: 0,
+      totalCorrect: 0,
+      lifelines: { fifty: 2, hint: 2 },
+      recentPromptKeys: [],
+      currentLevelQuestions: [], // full generated question objects stored so reload preserves the exact active round
+      qIndex: 0,
+      levelResults: [], // { q, selectedIdx, correct, timedOut, skipped, pointsEarned }
+      domainStats: {},
+      timerInterval: null,
+      timeLeft: 25,
+      answeredCurrent: false,
+      radarChart: null
+    };
+
+    function initDomainStats() {
+      DOMAINS.forEach(d => { state.domainStats[d.id] = { asked: 0, correct: 0 }; });
+    }
+    initDomainStats();
+
+    function getCurrentTier() {
+      return Math.max(1, Math.min(4, Math.round(state.adaptiveRating)));
+    }
+
+    function saveProgress() {
+      try {
+        const payload = {
+          active: state.active,
+          timerEnabled: state.timerEnabled,
+          muted: state.muted,
+          level: state.level,
+          adaptiveRating: state.adaptiveRating,
+          completedLevels: state.completedLevels,
+          score: state.score,
+          xp: state.xp,
+          streak: state.streak,
+          totalAnswered: state.totalAnswered,
+          totalCorrect: state.totalCorrect,
+          lifelines: state.lifelines,
+          recentPromptKeys: state.recentPromptKeys.slice(-60),
+          currentLevelQuestions: state.currentLevelQuestions,
+          qIndex: state.qIndex,
+          levelResults: state.levelResults,
+          domainStats: state.domainStats
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+    }
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        if (!data || !data.active) return null;
+        return data;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function clearSavedProgress() {
+      try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+    }
+
+    function getStreakMultiplier(streak) {
+      if (streak >= 5) return 2.0;
+      if (streak === 4) return 1.75;
+      if (streak === 3) return 1.5;
+      if (streak === 2) return 1.25;
+      return 1.0;
+    }
+
+    function buildLevelQuestions() {
+      const tier = getCurrentTier();
+      const usedKeys = new Set(state.recentPromptKeys);
+      const chosenDomains = shuffle(DOMAINS.map(d => d.id)).slice(0, 5);
+      const qs = [];
+
+      chosenDomains.forEach(domainId => {
+        const q = generateQuestionForDomain(domainId, tier, usedKeys);
+        usedKeys.add(q.key);
+        state.recentPromptKeys.push(q.key);
+        qs.push(q);
+      });
+
+      if (state.recentPromptKeys.length > 60) {
+        state.recentPromptKeys = state.recentPromptKeys.slice(-60);
+      }
+      return qs;
+    }
+
+    // ==================== VIEWS & HUD ====================
+    const views = {
+      play: document.getElementById('view-play'),
+      assessment: document.getElementById('view-assessment'),
+      guide: document.getElementById('view-guide')
+    };
+    const screens = {
+      start: document.getElementById('screen-start'),
+      question: document.getElementById('screen-question'),
+      roundEnd: document.getElementById('screen-round-end')
+    };
+
+    function switchTab(tabName) {
+      SoundFX.click();
+      Object.entries(views).forEach(([k, el]) => el.classList.toggle('hidden', k !== tabName));
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tabName;
+        btn.className = active
+          ? 'tab-btn px-3 py-1 rounded-lg text-xs font-semibold bg-slate-800 text-white'
+          : 'tab-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200';
+      });
+      if (tabName === 'assessment') renderAssessment();
+      if (tabName === 'guide') renderCurriculum();
+    }
+
+    function showPlayScreen(name) {
+      Object.entries(screens).forEach(([k, el]) => el.classList.toggle('hidden', k !== name));
+      if (name === 'start') refreshStartScreen();
+    }
+
+    function refreshStartScreen() {
+      const saved = loadProgress();
+      const box = document.getElementById('resume-box');
+      if (saved) {
+        const tier = Math.max(1, Math.min(4, Math.round(saved.adaptiveRating || 1)));
+        const inProgress = saved.currentLevelQuestions && saved.currentLevelQuestions.length > 0 && saved.qIndex < saved.currentLevelQuestions.length;
+        document.getElementById('resume-meta').textContent = inProgress
+          ? `Level ${saved.level} (Q ${saved.qIndex + 1}/5) · Tier ${tier} · ${saved.score.toLocaleString()} pts`
+          : `Ready for Level ${saved.level} · Tier ${tier} · ${saved.score.toLocaleString()} pts`;
+        document.getElementById('btn-resume').textContent = `Continue — Level ${saved.level}`;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    function updateHUD() {
+      const tier = getCurrentTier();
+      document.getElementById('hud-score').textContent = `${state.score.toLocaleString()} pts`;
+      document.getElementById('hud-difficulty').textContent = `Tier ${tier} · ${TIER_LABELS[tier]}`;
+    }
+
+    // ==================== GAME FLOW ====================
+    function startNewGame() {
+      SoundFX.click();
+      clearTimer();
+      state.active = true;
+      state.timerEnabled = document.getElementById('timer-toggle').checked;
+      state.level = 1;
+      state.adaptiveRating = 1.0;
+      state.completedLevels = [];
+      state.score = 0;
+      state.xp = 0;
+      state.streak = 0;
+      state.totalAnswered = 0;
+      state.totalCorrect = 0;
+      state.lifelines = { fifty: 2, hint: 2 };
+      state.recentPromptKeys = [];
+      state.currentLevelQuestions = [];
+      state.levelResults = [];
+      state.qIndex = 0;
+      initDomainStats();
+      updateHUD();
+      startLevel();
+    }
+
+    function resumeSavedGame() {
+      const saved = loadProgress();
+      if (!saved) return;
+      SoundFX.click();
+      Object.assign(state, saved);
+      SoundFX.setMuted(state.muted);
+      updateSoundIcon();
+      updateHUD();
+
+      if (!state.currentLevelQuestions || state.currentLevelQuestions.length === 0 || state.levelResults.length >= state.currentLevelQuestions.length) {
+        startLevel();
+      } else {
+        showPlayScreen('question');
+        renderQuestion();
+      }
+    }
+
+    function startLevel() {
+      state.currentLevelQuestions = buildLevelQuestions();
+      state.qIndex = 0;
+      state.levelResults = [];
+      saveProgress();
+      showPlayScreen('question');
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      clearTimer();
+      state.answeredCurrent = false;
+      const q = state.currentLevelQuestions[state.qIndex];
+      if (!q) { finishLevel(); return; }
+
+      const domainObj = DOMAINS.find(d => d.id === q.domain) || DOMAINS[0];
+      document.getElementById('q-level-label').textContent = `Level ${state.level}`;
+      document.getElementById('q-progress-text').textContent = `${state.qIndex + 1} / ${state.currentLevelQuestions.length}`;
+
+      const mult = getStreakMultiplier(state.streak);
+      const streakEl = document.getElementById('q-streak-text');
+      if (state.streak >= 2) {
+        streakEl.textContent = `· ${mult}x streak`;
+        streakEl.classList.remove('hidden');
+      } else {
+        streakEl.classList.add('hidden');
+      }
+
+      document.getElementById('q-domain-badge').textContent = domainObj.label;
+      document.getElementById('q-type-badge').textContent = q.type;
+      document.getElementById('q-prompt').textContent = q.prompt;
+      document.getElementById('q-hint-box').classList.add('hidden');
+      document.getElementById('q-hint-text').textContent = q.hint;
+
+      document.getElementById('count-5050').textContent = state.lifelines.fifty;
+      document.getElementById('count-hint').textContent = state.lifelines.hint;
+      document.getElementById('lifeline-5050').disabled = state.lifelines.fifty <= 0 || q.options.length <= 2;
+      document.getElementById('lifeline-hint').disabled = state.lifelines.hint <= 0;
+
+      const optionsWrap = document.getElementById('q-options');
+      optionsWrap.innerHTML = '';
+      const letters = ['A', 'B', 'C', 'D'];
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'option-btn w-full text-left px-4 py-3 rounded-xl bg-slate-900/70 border border-slate-800 text-slate-200 flex items-center gap-3 text-sm';
+        btn.innerHTML = `<span class="text-xs font-semibold text-slate-500 w-4 shrink-0">${letters[idx]}</span><span>${opt}</span>`;
+        btn.addEventListener('click', () => handleAnswer(idx));
+        optionsWrap.appendChild(btn);
+      });
+
+      document.getElementById('btn-skip').classList.remove('hidden');
+      document.getElementById('q-feedback-banner').classList.add('hidden');
+      document.getElementById('btn-next').classList.add('hidden');
+
+      const timerText = document.getElementById('q-timer-text');
+      const timerBarWrap = document.getElementById('timer-bar-wrap');
+      if (state.timerEnabled) {
+        timerText.classList.remove('hidden');
+        timerBarWrap.classList.remove('hidden');
+        startTimer();
+      } else {
+        timerText.classList.add('hidden');
+        timerBarWrap.classList.add('hidden');
+      }
+      updateHUD();
+    }
+
+    function startTimer() {
+      state.timeLeft = 25;
+      updateTimerUI();
+      state.timerInterval = setInterval(() => {
+        state.timeLeft -= 1;
+        updateTimerUI();
+        if (state.timeLeft <= 0) {
+          clearTimer();
+          handleTimeout();
+        }
+      }, 1000);
+    }
+
+    function clearTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function updateTimerUI() {
+      document.getElementById('q-timer-text').textContent = `${state.timeLeft}s`;
+      const pct = Math.max(0, (state.timeLeft / 25) * 100);
+      const bar = document.getElementById('timer-bar');
+      bar.style.width = `${pct}%`;
+      bar.className = state.timeLeft <= 6
+        ? 'h-full bg-rose-500 transition-all duration-200'
+        : 'h-full bg-emerald-400 transition-all duration-200';
+    }
+
+    function adjustDifficulty(isCorrect) {
+      if (isCorrect) {
+        state.adaptiveRating = Math.min(4.0, +(state.adaptiveRating + 0.3).toFixed(2));
+      } else {
+        state.adaptiveRating = Math.max(1.0, +(state.adaptiveRating - 0.25).toFixed(2));
+      }
+    }
+
+    function handleAnswer(selectedIdx) {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+      clearTimer();
+
+      const q = state.currentLevelQuestions[state.qIndex];
+      const isCorrect = selectedIdx === q.answer;
+      state.totalAnswered += 1;
+      state.domainStats[q.domain].asked += 1;
+
+      let pointsEarned = 0;
+      if (isCorrect) {
+        state.totalCorrect += 1;
+        state.domainStats[q.domain].correct += 1;
+        state.streak += 1;
+        const mult = getStreakMultiplier(state.streak);
+        const tier = getCurrentTier();
+        const base = 100 + (tier - 1) * 35;
+        const speedBonus = state.timerEnabled ? Math.round(state.timeLeft * 2) : 0;
+        pointsEarned = Math.round((base + speedBonus) * mult);
+        state.score += pointsEarned;
+        state.xp += 100;
+        SoundFX.correct(state.streak);
+      } else {
+        state.streak = 0;
+        state.xp += 25;
+        SoundFX.wrong();
+      }
+      adjustDifficulty(isCorrect);
+
+      state.levelResults.push({ q, selectedIdx, correct: isCorrect, timedOut: false, skipped: false, pointsEarned });
+      saveProgress();
+      lockAndHighlightOptions(q.answer, selectedIdx, isCorrect, `+${pointsEarned}`);
+      updateHUD();
+    }
+
+    function handleTimeout() {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+      const q = state.currentLevelQuestions[state.qIndex];
+      state.totalAnswered += 1;
+      state.domainStats[q.domain].asked += 1;
+      state.streak = 0;
+      adjustDifficulty(false);
+      SoundFX.wrong();
+
+      state.levelResults.push({ q, selectedIdx: null, correct: false, timedOut: true, skipped: false, pointsEarned: 0 });
+      saveProgress();
+      lockAndHighlightOptions(q.answer, null, false, "Time's up");
+      updateHUD();
+    }
+
+    function handleSkip() {
+      if (state.answeredCurrent) return;
+      state.answeredCurrent = true;
+      clearTimer();
+      const q = state.currentLevelQuestions[state.qIndex];
+      state.totalAnswered += 1;
+      state.domainStats[q.domain].asked += 1;
+      state.streak = 0;
+      adjustDifficulty(false);
+      SoundFX.wrong();
+
+      state.levelResults.push({ q, selectedIdx: null, correct: false, timedOut: false, skipped: true, pointsEarned: 0 });
+      saveProgress();
+      lockAndHighlightOptions(q.answer, null, false, 'Skipped');
+      updateHUD();
+    }
+
+    function lockAndHighlightOptions(correctIdx, selectedIdx, isCorrect, message) {
+      const buttons = document.querySelectorAll('#q-options .option-btn');
+      buttons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx === correctIdx) {
+          btn.className = 'option-btn w-full text-left px-4 py-3 rounded-xl bg-emerald-500/15 border border-emerald-500/60 text-emerald-200 flex items-center gap-3 text-sm';
+        } else if (idx === selectedIdx && !isCorrect) {
+          btn.className = 'option-btn w-full text-left px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-500/60 text-rose-200 flex items-center gap-3 text-sm';
+        } else {
+          btn.className = 'option-btn w-full text-left px-4 py-3 rounded-xl bg-slate-900/40 border border-slate-800/60 text-slate-500 flex items-center gap-3 text-sm opacity-50';
+        }
+      });
+
+      document.getElementById('btn-skip').classList.add('hidden');
+      const banner = document.getElementById('q-feedback-banner');
+      banner.classList.remove('hidden');
+      banner.className = isCorrect ? 'font-semibold text-emerald-400' : 'font-semibold text-rose-400';
+      banner.textContent = isCorrect ? message : `${message} · review at level end`;
+
+      const btnNext = document.getElementById('btn-next');
+      btnNext.classList.remove('hidden');
+      btnNext.querySelector('span').textContent =
+        state.qIndex + 1 >= state.currentLevelQuestions.length ? 'Finish Level' : 'Next';
+    }
+
+    function useLifeline5050() {
+      const q = state.currentLevelQuestions[state.qIndex];
+      if (state.answeredCurrent || state.lifelines.fifty <= 0 || q.options.length <= 2) return;
+      const wrongIndices = q.options.map((_, i) => i).filter(i => i !== q.answer);
+      const toHide = shuffle(wrongIndices).slice(0, 2);
+      const buttons = document.querySelectorAll('#q-options .option-btn');
+      toHide.forEach(idx => {
+        buttons[idx].disabled = true;
+        buttons[idx].classList.add('opacity-25', 'line-through');
+      });
+      state.lifelines.fifty -= 1;
+      document.getElementById('count-5050').textContent = state.lifelines.fifty;
+      document.getElementById('lifeline-5050').disabled = true;
+      saveProgress();
+      SoundFX.click();
+    }
+
+    function useLifelineHint() {
+      if (state.answeredCurrent || state.lifelines.hint <= 0) return;
+      document.getElementById('q-hint-box').classList.remove('hidden');
+      state.lifelines.hint -= 1;
+      document.getElementById('count-hint').textContent = state.lifelines.hint;
+      document.getElementById('lifeline-hint').disabled = true;
+      saveProgress();
+      SoundFX.click();
+    }
+
+    function advanceQuestion() {
+      SoundFX.click();
+      if (state.qIndex + 1 < state.currentLevelQuestions.length) {
+        state.qIndex += 1;
+        saveProgress();
+        renderQuestion();
+      } else {
+        finishLevel();
+      }
+    }
+
+    function finishLevel() {
+      clearTimer();
+      showPlayScreen('roundEnd');
+
+      const finishedLevel = state.level;
+      const total = state.levelResults.length;
+      const correctCount = state.levelResults.filter(r => r.correct).length;
+      const acc = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+      const pts = state.levelResults.reduce((s, r) => s + r.pointsEarned, 0);
+
+      if (!state.completedLevels.includes(finishedLevel)) state.completedLevels.push(finishedLevel);
+      state.level = finishedLevel + 1;
+      state.currentLevelQuestions = [];
+      state.qIndex = 0;
+      if (acc >= 80) state.lifelines.hint += 1;
+      saveProgress();
+
+      const nextTier = getCurrentTier();
+      document.getElementById('round-end-badge').textContent = `Level ${finishedLevel} Complete`;
+      document.getElementById('round-end-title').textContent = acc === 100 ? 'Flawless Level' : acc >= 80 ? 'Strong Mastery' : 'Level Summary';
+      document.getElementById('round-end-next-tier').textContent = `Next: Tier ${nextTier} · ${TIER_LABELS[nextTier]}`;
+      document.getElementById('re-xp-label').textContent = `${state.xp} XP`;
+      document.getElementById('re-accuracy').textContent = `${acc}%`;
+      document.getElementById('re-points').textContent = `+${pts}`;
+      document.getElementById('re-total-score').textContent = state.score.toLocaleString();
+
+      const missed = state.levelResults.filter(r => !r.correct);
+      const missedList = document.getElementById('missed-list');
+      const missedHeading = document.getElementById('missed-heading');
+      missedList.innerHTML = '';
+
+      if (missed.length === 0) {
+        missedHeading.textContent = 'No missed questions in this level';
+      } else {
+        missedHeading.textContent = `Explanations for Missed Questions (${missed.length})`;
+        missed.forEach(item => {
+          const q = item.q;
+          const domainObj = DOMAINS.find(d => d.id === q.domain) || DOMAINS[0];
+          const yourChoice = item.timedOut ? 'Timed out' : item.skipped ? 'Skipped' : q.options[item.selectedIdx];
+          const card = document.createElement('div');
+          card.className = 'p-4 rounded-xl bg-slate-900/80 border border-slate-800 space-y-1.5 text-xs';
+          card.innerHTML = `
+            <div class="flex justify-between text-slate-400">
+              <span class="text-sky-400 font-medium">${domainObj.label} · ${q.type}</span>
+              <span class="text-rose-400">Yours: ${yourChoice}</span>
+            </div>
+            <p class="text-sm font-semibold text-white">${q.prompt}</p>
+            <div class="text-emerald-400 font-medium">Answer: ${q.options[q.answer]}</div>
+            <p class="text-slate-300 leading-relaxed pt-1">${q.explanation}</p>
+          `;
+          missedList.appendChild(card);
+        });
+      }
+
+      document.getElementById('btn-next-round-label').textContent = `Start Level ${state.level}`;
+
+      if (acc >= 60 && typeof confetti === 'function') {
+        SoundFX.levelUp();
+        confetti({ particleCount: 55, spread: 55, origin: { y: 0.7 } });
+      }
+    }
+
+    // ==================== RADAR ASSESSMENT ====================
+    function renderAssessment() {
+      const tier = getCurrentTier();
+      document.getElementById('assess-rank').textContent = `Level ${state.level} · Tier ${tier}`;
+
+      const labels = [];
+      const pcts = [];
+      const breakdown = document.getElementById('fronts-breakdown');
+      breakdown.innerHTML = '';
+
+      let best = null;
+      let weakest = null;
+
+      DOMAINS.forEach(d => {
+        const st = state.domainStats[d.id];
+        const pct = st.asked > 0 ? Math.round((st.correct / st.asked) * 100) : 0;
+        labels.push(d.short);
+        pcts.push(pct);
+
+        if (st.asked > 0) {
+          if (!best || pct > best.pct) best = { label: d.label, pct };
+          if (!weakest || pct < weakest.pct) weakest = { label: d.label, pct };
+        }
+
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-xl bg-slate-900/70 border border-slate-800 space-y-1.5';
+        row.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-200">${d.label}</span>
+            <span class="text-slate-400 tabular-nums">${st.asked ? pct + '%' : '—'}</span>
+          </div>
+          <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background-color: ${d.color};"></div>
+          </div>
+        `;
+        breakdown.appendChild(row);
+      });
+
+      if (best) {
+        document.getElementById('insight-strong').textContent = `${best.label} (${best.pct}%)`;
+        document.getElementById('insight-weak').textContent = weakest.pct < 100 ? `${weakest.label} (${weakest.pct}%)` : 'All tested domains at 100%';
+      }
+
+      if (typeof Chart !== 'undefined') {
+        const ctx = document.getElementById('radar-chart').getContext('2d');
+        if (state.radarChart) state.radarChart.destroy();
+        state.radarChart = new Chart(ctx, {
+          type: 'radar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'Proficiency (%)',
+              data: pcts,
+              backgroundColor: 'rgba(16, 185, 129, 0.2)',
+              borderColor: '#10b981',
+              pointBackgroundColor: '#38bdf8',
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              r: {
+                min: 0, max: 100,
+                ticks: { stepSize: 25, color: '#64748b', backdropColor: 'transparent', font: { size: 10 } },
+                grid: { color: 'rgba(148, 163, 184, 0.14)' },
+                angleLines: { color: 'rgba(148, 163, 184, 0.14)' },
+                pointLabels: { color: '#cbd5e1', font: { size: 11 } }
+              }
+            },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+    }
+
+    function renderCurriculum() {
+      const list = document.getElementById('curriculum-list');
+      list.innerHTML = '';
+      DOMAINS.forEach(d => {
+        const st = state.domainStats[d.id];
+        const card = document.createElement('div');
+        card.className = 'p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 text-xs space-y-1';
+        card.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-white">${d.label}</span>
+            <span class="text-slate-400 tabular-nums">${st.correct}/${st.asked}</span>
+          </div>
+          <div class="text-slate-400 leading-relaxed">${d.summary}</div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function updateSoundIcon() {
+      const icon = document.getElementById('sound-icon');
+      icon.setAttribute('data-lucide', state.muted ? 'volume-x' : 'volume-2');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    // ==================== EVENT LISTENERS ====================
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('start-fresh-btn').addEventListener('click', startNewGame);
+    document.getElementById('btn-resume').addEventListener('click', resumeSavedGame);
+    document.getElementById('btn-clear-save').addEventListener('click', () => {
+      clearSavedProgress();
+      state.active = false;
+      refreshStartScreen();
+    });
+
+    document.getElementById('lifeline-5050').addEventListener('click', useLifeline5050);
+    document.getElementById('lifeline-hint').addEventListener('click', useLifelineHint);
+    document.getElementById('btn-skip').addEventListener('click', handleSkip);
+    document.getElementById('btn-next').addEventListener('click', advanceQuestion);
+    document.getElementById('btn-next-round').addEventListener('click', () => {
+      SoundFX.click();
+      startLevel();
+    });
+    document.getElementById('btn-home').addEventListener('click', () => {
+      SoundFX.click();
+      clearTimer();
+      showPlayScreen('start');
+    });
+    document.getElementById('btn-view-assessment').addEventListener('click', () => switchTab('assessment'));
+
+    document.getElementById('sound-toggle').addEventListener('click', () => {
+      state.muted = SoundFX.toggleMute();
+      saveProgress();
+      updateSoundIcon();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (screens.question.classList.contains('hidden')) return;
+      if (!state.answeredCurrent && ['1', '2', '3', '4'].includes(e.key)) {
+        const idx = parseInt(e.key, 10) - 1;
+        const buttons = document.querySelectorAll('#q-options .option-btn');
+        if (buttons[idx] && !buttons[idx].disabled) handleAnswer(idx);
+      } else if (state.answeredCurrent && e.key === 'Enter') {
+        advanceQuestion();
+      }
+    });
+
+    window.addEventListener('load', () => {
+      refreshStartScreen();
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
